@@ -1,0 +1,4 @@
+# Redirects file for Cloudflare Pages.
+# Format: source destination status
+# When seraphimlabs.ca (plural) is purchased and added as custom domain,
+# add the apex+www redirects here. For now, nothing to redirect.
