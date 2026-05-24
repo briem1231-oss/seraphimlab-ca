@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MARK_SRC = ROOT / "assets" / "seraphim-mark.png"
+MARK_SRC = ROOT / "assets" / "seraphim-mark.webp"
 OUT = ROOT / "assets" / "og-image.png"
 
 W, H = 1200, 630
