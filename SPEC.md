@@ -1,203 +1,150 @@
 # seraphimlab.ca — design spec
 
-**Date:** 2026-05-24
-**Author:** Bert (with Claude)
-**Status:** Draft for review
+**Original:** 2026-05-24 (Bert + Claude) · **Updated:** 2026-06-24
+**Status:** ✅ Implemented & live — re-architected since the original draft (see [History](#history))
+
+> **What this is now.** `seraphimlab.ca` is no longer the hand-coded single-page
+> static site this repo originally shipped. The apex domain is now served by the
+> **`prometheus-pulse` Cloudflare Worker** (Hono + hono/jsx SSR + D1), which hosts
+> the marketing landing, a multi-tier **Learn** hub, the live **Pulse** FTSO
+> analytics, and interactive charts — all under one origin. The static files in
+> this repo (`index.html`, `styles.css`) are the archived **v1**; the live site is
+> the Worker. This spec describes the current system.
+
+---
 
 ## Goal
 
-A single-page, hand-coded static website for **Seraphim Labs** — the parent organization (17855095 Canada Ltd.) — that:
+A single, cohesive web presence for **Seraphim Lab** (the research lab; 17855095 Canada Ltd.) and its flagship FTSO product **Prometheus FTSO**, that:
 
-1. Establishes Seraphim Labs as a Flare-focused research lab.
-2. Positions **Prometheus** as the flagship FTSO product.
-3. Signals forward direction: trusted execution (TEE) on Flare, and AI / machine intelligence work.
-4. Provides a contact / delegate CTA path.
-5. Ships fast (target: same day) and is trivially editable by hand.
+1. Establishes Seraphim Lab as a Flare-focused research lab and the operator of Prometheus FTSO.
+2. Teaches visitors how Flare and the FTSO actually work — layered from "what is an oracle?" to the exact weighted-quartile reward math — via a **Learn** hub.
+3. Shows our work in the open: live, network-wide FTSO analytics (Pulse) with interactive per-feed consensus charts.
+4. Positions us as forward-looking on **TEEs / Flare Confidential Computing (FCC)** — both explainer content and a readiness track.
+5. Feels like one smooth site (shared design system + page transitions) and is responsive on mobile.
 
-Approach **B** from brainstorming: real-feeling one-pager, ~6 sections, single HTML file. Modelled tonally on flare-base.io (dark / technical) and structurally on trueftso.com (hero + service cards + product spotlight + contact).
-
-## Identity (locked 2026-05-24 PM)
+## Identity
 
 | Field | Value |
 |---|---|
-| Brand displayed | Seraphim Labs (plural) |
-| Domain (current) | `seraphimlab.ca` (singular — registered) |
-| Domain (future) | `seraphimlabs.ca` (plural — to be purchased) |
+| Lab (operator / parent) | **Seraphim Lab** (displayed singular) |
+| Product (FTSO entity) | **Prometheus FTSO** |
+| Domain | `seraphimlab.ca` (apex) + `pulse.seraphimlab.ca` (analytics subdomain) |
 | Email | `info@seraphimlab.ca` |
-| X (Labs) | `@Seraphim_Labs` |
-| X (Prometheus) | `@Prometheus3` |
-| GitHub org | `@seraphim-labs` |
+| X (Lab) | `@seraphim_Lab` |
+| X (Prometheus) | `@PrometheusFTSO` |
+| Prometheus on-chain identity | `0x0e6A50e6Fe42ba2299409Fa77F5279E0ABc07489` |
+| Prometheus delegation address | `0xCD1eADB3Ea02B3500e9d3425f3fB08AAb8F33378` |
 | Legal entity | 17855095 Canada Ltd. |
 
-## Visual direction
+Brand name standard: the FTSO product is **"Prometheus FTSO"** (not bare "Prometheus"); the operator/parent is **Seraphim Lab**.
 
-**Dark / technical.** Reads as research lab, not corporate marketing.
+## Architecture (current)
+
+One origin, one Worker, progressive enhancement:
+
+- **Runtime:** Cloudflare Workers (`prometheus-pulse`), Hono 4.12 + `hono/jsx` server-side rendering, D1 (`pulse_history`) for per-epoch snapshots, `*/15` cron. No bundler/build step (TypeScript served via wrangler; third-party libs vendored as static assets).
+- **Custom domains on the one Worker:** `seraphimlab.ca` (apex → marketing landing at `/`) and `pulse.seraphimlab.ca` (→ dashboard at `/`, for backward-compatible bookmarks). Host-aware root routing branches on the `Host` header.
+- **Progressive enhancement everywhere:** server-rendered HTML is the baseline (SEO + no-JS); client JS only enhances (charts, transitions, wallet). Nothing core breaks with JS off.
+
+## Visual & motion
+
+Dark / technical; reads as a research lab. Shared design tokens (one stylesheet, native `@layer`):
 
 | Token | Value |
 |---|---|
 | Background | `#0a0a0a` |
-| Surface (cards) | `#141414` |
-| Border | `#262626` |
-| Text primary | `#f5f5f5` |
-| Text secondary | `#a3a3a3` |
-| Accent (gold) | `#c9a14a` (matches heraldic mark's gold) |
-| Accent (hover) | `#e0b85d` |
-| Link | Same as accent |
-| Font (body) | System UI stack: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif` |
-| Font (display) | Same stack, just larger / heavier — no web font dependency (faster, no FOUT) |
-| Max content width | 1100px |
-| Section padding | 6rem vertical, 1.5rem horizontal on mobile |
+| Surface (raised) | `#111` / `#161616` |
+| Border | `#262626` (strong `#333`) |
+| Text | `#f5f5f5` / `#c7c7c7` / `#a3a3a3` |
+| Accent (gold) | `#c9a14a`; hover `#e0b85d` |
+| Status | ok `#4CC38A` · warn `#E0A93D` · bad `#E5685C` |
+| Font | System UI stack (no web font) |
+| Motion | `--motion-fast .15s`, `--motion-base .32s`, ease `cubic-bezier(.22,.61,.36,1)` |
 
-## Content structure (single page, top → bottom)
+**Motion:** site-wide **MPA View Transitions** (`@view-transition: navigation`), a persistent header group, and on-load reveals — all gated by `prefers-reduced-motion`. The brand flame persists across navigations.
 
-### 1. Header (sticky)
-- Left: small Seraphim mark (32px) + wordmark `SERAPHIM LABS`
-- Right: anchor nav — `About · Prometheus · Research · Contact`
-- Behavior: sticky, becomes slightly opaque on scroll
+**Brand mark:** the gold **flame in a layered square frame** (`prometheus-flame.svg`) is the primary mark (nav, favicon, hero) and is rasterized to a 256×256 PNG for raster needs (provider logo, TowoLabs listing).
 
-### 2. Hero
-- Large heraldic mark (256px, gold on near-black)
-- Headline: **Research lab building on Flare.**
-- Subhead: Operators of Prometheus FTSO. Investigating trusted execution and on-chain machine intelligence.
-- Two CTA buttons:
-  - Primary (filled gold): `Delegate to Prometheus` → URL TBD (placeholder: `https://flaremetrics.io/ftso`)
-  - Secondary (outlined): `Read research` → `#research` anchor (stub section for now)
-
-### 3. What we do — three cards
-Cards are equal-width on desktop, stacked on mobile. Gold heading + status tag + body.
-
-| Card | Status tag | Body |
-|---|---|---|
-| **FTSO operations** | Live | Prometheus is a top-tier FTSO data provider on Flare mainnet, serving block-latency price feeds with a multi-agent decision engine. |
-| **Trusted execution** | In development | Building TEE infrastructure to bring verifiable, confidential compute to Flare-native applications. |
-| **AI & machine intelligence** | Research | Exploring how Flare's enshrined data layer can power on-chain ML systems, agentic workflows, and learned oracles. |
-
-### 4. Prometheus (product spotlight)
-- Prometheus mark (128px) on the left
-- Title: **Prometheus** — multi-agent FTSO on Flare mainnet
-- Body: A research-grade data provider operated by Seraphim Labs. Five autonomous agents (Atlas, Gauss, Sage, Milo, Zippy) coordinate price feeds, accuracy monitoring, and live calibration.
-- Three small inline links: `Delegate` · `View on FlareMetrics` · `Status`
-- (URLs are placeholders — see Open Items.)
-
-### 5. About the lab
-Two short paragraphs:
-
-> Seraphim Labs is an independent research organization based in Canada (17855095 Canada Ltd.). Our mission is to advance the data and compute primitives of the Flare network through production-grade systems and original research.
->
-> The name honors the six-winged seraphim — beings of perpetual vigilance — which we take as a posture toward the oracles we operate.
-
-### 6. Research (stub anchor)
-Brief placeholder block so the `Research` nav link lands somewhere meaningful. Single sentence: *Research notes and engineering writeups will live here as work matures. For now, see our GitHub.*
-
-### 7. Contact / footer
-- Left column:
-  - `info@seraphimlab.ca` (mailto)
-  - X: `@Seraphim_Labs` (link to x.com/Seraphim_Labs)
-  - Prometheus on X: `@Prometheus3`
-  - GitHub: `@seraphim-labs`
-- Right column: small heraldic mark + © 2026 17855095 Canada Ltd.
-
-## Asset plan
-
-Source assets are already at `C:\Users\hbrie\Prometheus\Team Inbox\seraphim-logo-assets\`. Copy into project `assets/`:
-
-| Dest file | Source | Use |
-|---|---|---|
-| `assets/seraphim-mark.png` | `logo-512.png` | Hero + header |
-| `assets/prometheus-mark.png` | `0xCD1eADB3Ea02B3500e9d3425f3fB08AAb8F33378-128.png` | Prometheus card |
-| `assets/favicon.ico` | `favicon.ico` | Browser tab |
-| `assets/favicon-16.png` | `logo-16.png` | Browser tab (modern) |
-| `assets/favicon-32.png` | `logo-32.png` | Browser tab (modern) |
-| `assets/apple-touch-icon.png` | `logo-512.png`, resized to 180×180 | iOS home screen |
-| `assets/og-image.png` | Generated — 1200×630, heraldic mark on dark with tagline | Social previews (Twitter, LinkedIn, etc.) |
-
-## File layout
+## Site map (routes)
 
 ```
-seraphimlab-ca/
-├── index.html
-├── styles.css
-├── assets/
-│   ├── seraphim-mark.png
-│   ├── prometheus-mark.png
-│   ├── og-image.png
-│   ├── favicon.ico
-│   ├── favicon-16.png
-│   ├── favicon-32.png
-│   └── apple-touch-icon.png
-├── _headers
-├── _redirects
-├── robots.txt
-├── sitemap.xml
-├── SPEC.md
-└── README.md
+/                     Marketing landing (hero, live KPI strip, tier cards)
+/learn                Education hub — 4 tiers, 15 lessons
+  Tier 1 Basics:      what-is-flare · what-is-an-oracle · how-a-feed-forms · delegation-101
+  Tier 2 Rewards:     reward-methodology (IQR/PCT visualizer) · eligibility-fip10 · burn-fip16 · reward-simulator
+  Tier 3 Building:    consume-feeds · data-connector-fdc · fassets · smart-accounts
+  Tier 4 Confidential: tee-explained (attestation animation) · flare-confidential-computing · our-fcc-readiness
+/pulse                Live FTSO analytics dashboard (was "/")
+/providers            Network leaderboard (accuracy, reward rates, eligibility)
+/providers/:identity  Provider profile
+/feeds                All FTSOv2 feeds
+/feeds/:slug          Feed detail — interactive uPlot chart (see below)
+/delegate             Wallet connect + delegate-to-Prometheus widget (EIP-1193)
+/calculator           Delegation-vs-staking APR simulator
+/api/feed-series      JSON for the interactive chart (range-windowed, downsampled)
+/api/snapshot         Cron/epoch snapshot
+/sitemap.xml /robots.txt /healthz
 ```
+
+Education content is sourced from audit-grade Flare domain knowledge and is layered for progressive disclosure (crypto-curious → delegators/investors → builders → forward-looking). Lesson bodies are JSX components (no MDX/CMS); content is version-controlled and embeds live charts inline.
+
+## Interactive feed charts (CMC/CoinGecko-style)
+
+The `/feeds/:slug` chart is a **uPlot** (vendored, ~50 KB canvas) progressive enhancement over the SSR SVG fallback:
+
+- Native band fills for the **IQR** (q1/q3) and **secondary** bands; median line; our-submission points.
+- **Crosshair + follow tooltip** (time, median, IQR width ppm, our deviation ppm).
+- **Time-range selector** (1h / 6h / 24h / 7d / 14d), **drag-to-zoom**, double-click reset, shift-drag/wheel pan.
+- **% deviation ↔ price** toggle.
+- Data via `GET /api/feed-series?feed=&range=` — windowed from ~14 days of available rounds and **downsampled to ≤1,500 points**; our-submission overlay where available (~200 rounds).
+- If the lib/data fails, the SSR SVG stays — never a blank chart.
+
+## Mobile
+
+- Wide data tables scroll within their own box (not the page) on ≤760px.
+- Header nav wraps instead of overflowing.
+- Charts and the canvas size to the viewport; no horizontal page overflow.
 
 ## Tech approach
 
-- **Zero build step.** Plain HTML5 + CSS3. No bundler, no framework, no JS unless trivially needed for a smooth-scroll polyfill (and even that is native in modern browsers via CSS).
-- **No external dependencies.** No web fonts, no analytics scripts at launch (can add Cloudflare Web Analytics later — privacy-respecting, no cookies).
-- **Mobile-first CSS.** Responsive via simple flexbox / grid + 1 media query (`min-width: 768px`).
-- **Accessibility:**
-  - Semantic HTML (`<header>`, `<main>`, `<section>`, `<nav>`, `<footer>`)
-  - `alt` text on all images
-  - Color contrast: text on background passes WCAG AA (#f5f5f5 on #0a0a0a is ~19:1)
-  - Focus styles preserved
-  - `prefers-reduced-motion` respected (no decorative animations to disable, but headers won't animate if set)
+- **No bundler / build step.** TypeScript + `hono/jsx` SSR via wrangler; client libs (uPlot) vendored into `/public`.
+- **Minimal client JS,** progressive-enhancement only: chart (`feedchart.js` + uPlot), band-view toggles (`band.js`), wallet (`delegate.js`), sortable tables (`table.js`).
+- **Tests:** vitest (mappers, compute, series/downsample, page render) + a `smoke.sh` that boots `wrangler dev` and asserts every route renders.
+- **Accessibility:** semantic HTML, `alt` text, WCAG-AA contrast, focus styles, `prefers-reduced-motion` honored.
 
-## Security headers (`_headers`)
+## Security headers
 
-Applied to all routes. Cloudflare Pages reads this file at deploy time.
+Equivalent headers to the original (CSP, HSTS, X-Frame-Options DENY, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) are applied at the Worker. The static repo's `_headers` covers the archived Pages deploy.
 
-```
-/*
-  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
-  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-  X-Frame-Options: DENY
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()
-```
+## Deploy
 
-## Deploy plan
+- **Live:** `wrangler deploy` ships the `prometheus-pulse` Worker; both `seraphimlab.ca` and `pulse.seraphimlab.ca` are custom-domain routes on it. TLS automatic. Rollback via `wrangler rollback`.
+- **Apex cutover (done):** the apex was migrated from the original Cloudflare **Pages** project to the Worker custom domain; the Pages project is retained only as rollback.
+- **Verification:** `npm test` (vitest), `npm run smoke`, Lighthouse, and headless-Chromium checks for the interactive chart + mobile layout.
 
-1. `git init` in `seraphimlab-ca/`, first commit.
-2. Create public GitHub repo `seraphim-labs/seraphimlab-ca` (manual — Bert).
-3. `git remote add` + `git push -u origin main`.
-4. Cloudflare dashboard → Pages → Create project → connect to GitHub → select repo → **no build command**, output dir `/`.
-5. Custom domain: `seraphimlab.ca` (apex) + `www.seraphimlab.ca`. Cloudflare auto-redirects www → apex.
-6. TLS is automatic via Cloudflare.
-7. Cloudflare Email Routing: set up `info@seraphimlab.ca` → `hbriem@hotmail.com` (separate from Pages, in dash → Email → Email Routing).
-8. Smoke test: load apex, scroll, check anchors, run Lighthouse for perf/accessibility/SEO.
+## Ecosystem listing
 
-When `seraphimlabs.ca` (plural) is purchased later: add as custom domain on same Pages project, set as redirect to apex.
+Provider **name + logo** shown on the Flare Systems Explorer, Pulse, and the Flare portal/Bifrost wallet are sourced from the **TowoLabs `ftso-signal-providers`** curated list — PR **#444** (name "Prometheus FTSO", current flame logo), open and mergeable. Pulse renders the correct name/logo now via its bundled copy; the rest updates on merge.
 
-## Future work (out of scope today)
+## History
 
-- Live Prometheus stats card (epoch rewards, accuracy rank) — would need a small JSON endpoint + JS to fetch
-- Research / blog index — markdown pipeline, possibly migrate to Astro
-- Multi-page expansion (`/prometheus/`, `/research/`, `/team/`) — when content justifies it
-- Cloudflare Web Analytics enrolment
+The original 2026-05-24 spec (Approach B) called for a **hand-coded single-page static site** on Cloudflare Pages — ~6 anchored sections (hero, "what we do" cards, Prometheus spotlight, about, research stub, contact). That shipped as `index.html` + `styles.css` in this repo. It was then **superseded** by the unified Worker app above, which absorbed the landing as `/` and added the Learn hub, live analytics, interactive charts, and confidential-computing content. The original static files remain here as the archived v1.
 
-## Open items (resolve before / during implementation)
+## Open items (from the original spec) — resolved
 
-| # | Item | Decision needed from |
+| # | Item | Resolution |
 |---|---|---|
-| 1 | "Delegate to Prometheus" URL — direct to FlareMetrics provider page? Flare Portal? A page Bert controls? | Bert |
-| 2 | "View on FlareMetrics" URL — exact link | Bert |
-| 3 | "Status" URL for Prometheus — does a public status page exist yet? If not, link to `@Prometheus3` X feed | Bert |
-| 4 | OG image — auto-generate from mark + tagline, or hand-design? Auto for v1. | Bert (default: auto) |
-| 5 | Should the page include any text mention of the Prometheus on-chain address `0xCD1eADB3Ea02B3500e9d3425f3fB08AAb8F33378`? Required for TowoLabs "Trustworthy 2" extended requirement per memory. | Bert (recommendation: yes, in Prometheus card) |
+| 1 | "Delegate" URL | `/delegate` on the Worker (in-app wallet flow) |
+| 2 | "View on FlareMetrics" | linked from provider pages / footer |
+| 3 | Prometheus "Status" | covered by live Pulse analytics |
+| 4 | OG image | retained from v1 (`assets/og-image.png`) |
+| 5 | Show on-chain address | Yes — delegation address shown in footer |
 
-## Acceptance criteria
+## Acceptance / verification
 
-- Page renders correctly in Chrome, Firefox, Safari (current versions)
-- Lighthouse scores: Performance ≥ 95, Accessibility ≥ 95, Best Practices ≥ 95, SEO ≥ 95
-- All anchor links work, all external links open in new tab with `rel="noopener noreferrer"`
-- No console errors, no broken images
-- Page weight < 200 KB total (excluding favicon variants)
-- Time-to-interactive < 1s on a fresh connection (Cloudflare edge)
-- Mobile layout works at 375px width (iPhone SE) without horizontal scroll
-- Cloudflare Pages deploy succeeds on `git push main`
-- Custom domain `seraphimlab.ca` resolves and serves the page over HTTPS
-- All security headers visible in response (`curl -I`)
+- Renders in current Chrome/Firefox/Safari; SSR HTML crawlable; no console errors.
+- All routes render (smoke suite green); `npm test` green.
+- Mobile (≤390px): no horizontal page overflow; tables scroll in-box; nav wraps.
+- Interactive chart: crosshair, range selector, zoom/pan, %/price toggle all functional; SSR SVG fallback intact with JS off.
+- `seraphimlab.ca` + `pulse.seraphimlab.ca` resolve over HTTPS; security headers present.
